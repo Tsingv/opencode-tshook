@@ -1,0 +1,19 @@
+{
+  "name": "tshook",
+  "enabled": true,
+  "events": [
+    "session.idle",
+    "session.completed",
+    "session.stopped",
+    "session.error",
+    "background.completed",
+    "background.error"
+  ],
+  "notifications": {
+    "desktop": true,
+    "sound": false,
+    "webhook": "",
+    "command": ""
+  },
+  "messageTemplate": "🤖 Agent Status: {status}\n\n{message}\n\n⏰ {timestamp}"
+}
