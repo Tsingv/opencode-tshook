@@ -103,6 +103,12 @@ cp .opencode/tshook.json ~/.config/opencode/
 | `message` | string | - | 通知消息内容 |
 | `variant` | string | `"info"` | 通知类型: `info`, `warning`, `success`, `error` |
 | `command` | string | `""` | 事件触发时执行的 shell 命令（可选） |
+| `sendToAgent` | boolean | `false` | 是否发送消息给 Agent |
+| `agentMessage` | string | - | 发送给 Agent 的消息内容（可选，默认使用 message） |
+| `agentName` | string | `null` | 指定接收消息的 Agent 名称（可选） |
+| `noReply` | boolean | `false` | 是否不期望 Agent 回复。`false`=需要回复，`true`=仅通知 |
+| `stopWord` | string | - | 停止词，当 Agent 回复包含该词时，停止后续自动触发 |
+| `maxTriggers` | number | `10` | 同一 session 的最大触发次数，防止无限循环 |
 
 #### 全局配置 (global)
 
@@ -118,6 +124,69 @@ cp .opencode/tshook.json ~/.config/opencode/
 - `{title}` - 通知标题
 - `{message}` - 事件消息内容
 - `{timestamp}` - ISO 格式时间戳
+
+### 发送消息给 Agent
+
+配置 `sendToAgent: true` 可以在事件触发时向当前会话的 Agent 发送消息：
+
+#### 示例 1：简单通知（不需要回复）
+
+```json
+{
+  "session.completed": {
+    "enabled": true,
+    "title": "🤖 Task Completed",
+    "message": "Task completed successfully!",
+    "variant": "success",
+    "sendToAgent": true,
+    "agentMessage": "请总结刚才完成的任务",
+    "noReply": true
+  }
+}
+```
+
+#### 示例 2：分阶段被动检查（带防循环机制）
+
+适用于需要 Agent 自检任务状态的场景，使用 `stopWord` 防止无限循环：
+
+```json
+{
+  "session.idle": {
+    "enabled": true,
+    "title": "🤖 检查任务状态",
+    "message": "Agent 进入空闲状态",
+    "variant": "warning",
+    "sendToAgent": true,
+    "noReply": false,
+    "agentMessage": "请检查当前任务状态：\n1. 如果任务已完成，回复「✅ 任务已完成」并总结结果\n2. 如果未完成，回复「⏳ 继续执行」并继续工作",
+    "stopWord": "✅ 任务已完成",
+    "maxTriggers": 10
+  }
+}
+```
+
+**工作机制：**
+1. 当 Agent 完成一轮工作进入空闲，`session.idle` 事件触发
+2. Hook 发送 `agentMessage` 给 Agent（`noReply: false` 表示需要处理）
+3. Agent 读取消息，自检任务状态：
+   - **已完成** → 回复包含 `stopWord`（如"✅ 任务已完成"）
+   - **未完成** → 继续执行，完成后再次触发 `session.idle`
+4. Hook **监听** `message.assistant` 事件，检测 Agent 回复是否包含 `stopWord`
+5. 一旦检测到 `stopWord`，标记该 session 为"已完成"，后续 `session.idle` 不再触发
+
+**防循环机制：**
+- **`stopWord`**：当 Agent 回复包含该词时，停止对该 session 的后续自动触发
+- **`maxTriggers`**：同一 session 的最大触发次数（默认 10 次），达到上限后停止
+- **状态追踪**：跨事件维护每个 session 的完成状态和触发计数
+
+**配置说明：**
+- `sendToAgent`: 启用后，事件触发时向 Agent 发送消息
+- `agentMessage`: 发送给 Agent 的消息内容（用户完全自定义，需指导 Agent 何时输出 stopWord）
+- `stopWord`: 停止词，Agent 回复包含该词则停止循环
+- `maxTriggers`: 最大触发次数，兜底保护防止死循环
+- `noReply`: 
+  - `false`（默认）- Agent 会处理消息并生成回复
+  - `true` - 仅推送消息，不触发 AI 处理
 
 ### 环境变量
 

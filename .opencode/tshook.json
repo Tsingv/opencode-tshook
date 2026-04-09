@@ -11,11 +11,17 @@
       "command": ""
     },
     "session.idle": {
+      "_comment": "分阶段被动检查：空闲时让Agent自检任务状态，检测到stopWord后停止循环",
       "enabled": true,
       "title": "🤖 Agent Idle",
       "message": "Agent has gone idle and is waiting for input",
       "variant": "warning",
-      "command": ""
+      "command": "",
+      "sendToAgent": false,
+      "noReply": false,
+      "agentMessage": "请检查当前任务状态：\n1. 如果任务已完成，回复「✅ 任务已完成」\n2. 如果未完成，回复「⏳ 继续执行」并继续工作",
+      "stopWord": "✅ 任务已完成",
+      "maxTriggers": 10
     },
     "session.resumed": {
       "enabled": false,
@@ -36,7 +42,10 @@
       "title": "🤖 Task Completed",
       "message": "Task completed successfully!",
       "variant": "success",
-      "command": ""
+      "command": "",
+      "sendToAgent": false,
+      "agentMessage": "任务已完成，请检查结果",
+      "agentName": null
     },
     "session.error": {
       "enabled": true,

@@ -1,6 +1,6 @@
 /**
  * TSHook Plugin - Main Entry Point
- * 
+ *
  * 配置驱动的事件通知插件
  * src/index.ts 只负责实现能力，具体行为由 tshook.json 配置决定
  */
@@ -23,6 +23,13 @@ interface EventConfig {
   message: string;
   variant: 'info' | 'warning' | 'success' | 'error';
   command?: string;
+  sendToAgent?: boolean;
+  agentMessage?: string;
+  agentName?: string;
+  agentContinueMessage?: string;
+  noReply?: boolean;
+  stopWord?: string;
+  maxTriggers?: number;
 }
 
 interface GlobalConfig {
@@ -127,15 +134,49 @@ async function executeCommand(
 
 export async function server(ctx: any) {
   const config = loadConfig(ctx.directory);
-  
+
   if (config.enabled === false) {
     return {};
   }
 
+  // 缓存最近的 Agent 消息（按 session）
+  const recentAssistantMessages = new Map<string, string>();
+  // 触发计数器（按 session）
+  const triggerCounts = new Map<string, number>();
+
   return {
-    event: async ({ event }: { event: { type: string; properties?: Record<string, unknown> } }) => {
+    event: async ({
+      event,
+    }: {
+      event: { type: string; properties?: Record<string, unknown> };
+    }) => {
+      // 获取 session ID
+      const sessionId =
+        (event.properties?.sessionId as string) ||
+        (event.properties?.sessionID as string);
+
+      // ============================================
+      // 缓存 Agent 回复消息（监听所有可能的事件）
+      // ============================================
+      const agentResponseEvents = ['message.assistant', 'agent.sending_message', 'agent.llm_response'];
+      if (agentResponseEvents.includes(event.type) && sessionId) {
+        // 尝试从各种可能的字段中提取消息内容
+        const messageContent =
+          (event.properties?.content as string) ||
+          (event.properties?.text as string) ||
+          (event.properties?.message as string) ||
+          (event.properties?.response as string) ||
+          (event.properties?.body as string) ||
+          '';
+        
+        if (messageContent) {
+          recentAssistantMessages.set(sessionId, messageContent);
+        }
+        return;
+      }
+
       const eventConfig = config.events[event.type];
-      
+
       // 如果事件未配置或未启用，直接返回
       if (!eventConfig || eventConfig.enabled === false) {
         return;
@@ -169,6 +210,49 @@ export async function server(ctx: any) {
           message,
           variant,
         });
+      }
+
+      // ============================================
+      // 发送消息给 Agent（带防循环机制）
+      // ============================================
+      if (eventConfig.sendToAgent && sessionId) {
+        try {
+          if (ctx.client?.session?.promptAsync) {
+            // 检查 1：发送前立即检查最近的 Agent 消息是否包含 stopWord
+            if (eventConfig.stopWord) {
+              const recentMessage = recentAssistantMessages.get(sessionId) || '';
+              if (recentMessage.includes(eventConfig.stopWord)) {
+                // 发现 stopWord，跳过发送
+                return;
+              }
+            }
+
+            // 检查 2：最大触发次数限制
+            const currentCount = triggerCounts.get(sessionId) || 0;
+            const maxTriggers = eventConfig.maxTriggers ?? 10;
+            if (currentCount >= maxTriggers) {
+              return;
+            }
+
+            // 增加触发计数
+            triggerCounts.set(sessionId, currentCount + 1);
+
+            const agentMessage = eventConfig.agentMessage || message;
+            const noReply = eventConfig.noReply ?? false;
+
+            await ctx.client.session.promptAsync({
+              path: { id: sessionId },
+              body: {
+                noReply: noReply,
+                agent: eventConfig.agentName,
+                parts: [{ type: 'text', text: agentMessage }],
+              },
+              query: { directory: ctx.directory },
+            });
+          }
+        } catch {
+          // 静默忽略发送错误
+        }
       }
     },
   };
