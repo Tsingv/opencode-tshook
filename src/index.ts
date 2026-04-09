@@ -1,8 +1,8 @@
 /**
  * TSHook Plugin - Main Entry Point
  * 
- * This is the main plugin file that gets compiled to dist/index.js
- * OpenCode loads this via package.json "main": "./dist/index.js"
+ * 配置驱动的事件通知插件
+ * src/index.ts 只负责实现能力，具体行为由 tshook.json 配置决定
  */
 
 import * as fs from 'fs';
@@ -13,31 +13,45 @@ import { promisify } from 'util';
 
 const execAsync = promisify(exec);
 
-// Default events to listen for
-const DEFAULT_EVENTS = [
-  'session.idle',
-  'session.completed',
-  'session.stopped',
-  'session.error',
-  'background.completed',
-  'background.error',
-];
+// ============================================
+// 配置类型定义
+// ============================================
 
-// Default configuration
-const DEFAULT_CONFIG = {
+interface EventConfig {
+  enabled: boolean;
+  title: string;
+  message: string;
+  variant: 'info' | 'warning' | 'success' | 'error';
+  command?: string;
+}
+
+interface GlobalConfig {
+  messageTemplate: string;
+}
+
+interface PluginConfig {
+  enabled: boolean;
+  events: Record<string, EventConfig>;
+  global: GlobalConfig;
+}
+
+// ============================================
+// 默认配置 - 所有事件默认不启用
+// ============================================
+
+const DEFAULT_CONFIG: PluginConfig = {
   enabled: true,
-  events: DEFAULT_EVENTS,
-  notifications: {
-    desktop: true,
-    sound: false,
-    webhook: '',
-    command: '',
+  events: {},
+  global: {
+    messageTemplate: '{message}\n\n⏰ {timestamp}',
   },
-  messageTemplate: '🤖 Agent Status: {status}\n\n{message}\n\n⏰ {timestamp}',
 };
 
-// Load configuration from file
-function loadConfig(directory: string) {
+// ============================================
+// 配置加载
+// ============================================
+
+function loadConfig(directory: string): PluginConfig {
   const configPaths = [
     path.join(directory, '.opencode', 'tshook.json'),
     path.join(directory, 'tshook.json'),
@@ -50,127 +64,67 @@ function loadConfig(directory: string) {
       if (fs.existsSync(configPath)) {
         const content = fs.readFileSync(configPath, 'utf-8');
         const userConfig = JSON.parse(content);
-        return { ...DEFAULT_CONFIG, ...userConfig };
+        return {
+          ...DEFAULT_CONFIG,
+          ...userConfig,
+          events: { ...DEFAULT_CONFIG.events, ...userConfig.events },
+          global: { ...DEFAULT_CONFIG.global, ...userConfig.global },
+        };
       }
     } catch {
-      // Silently ignore config loading errors
+      // 静默忽略配置加载错误
     }
   }
 
   return DEFAULT_CONFIG;
 }
 
-// Send desktop notification
-async function sendDesktopNotification(title: string, message: string, sound = false) {
-  const platform = os.platform();
+// ============================================
+// 构建消息 (模板渲染)
+// ============================================
+
+function renderTemplate(
+  template: string,
+  variables: Record<string, string>
+): string {
+  return template.replace(/\{(\w+)\}/g, (match, key) => {
+    return variables[key] !== undefined ? variables[key] : match;
+  });
+}
+
+// ============================================
+// 执行自定义命令
+// ============================================
+
+async function executeCommand(
+  command: string,
+  context: {
+    eventType: string;
+    title: string;
+    message: string;
+    variant: string;
+  }
+): Promise<void> {
+  const env = {
+    ...process.env,
+    TSHOOK_EVENT: context.eventType,
+    TSHOOK_TITLE: context.title,
+    TSHOOK_MESSAGE: context.message,
+    TSHOOK_VARIANT: context.variant,
+    TSHOOK_TIMESTAMP: new Date().toISOString(),
+  };
 
   try {
-    switch (platform) {
-      case 'darwin': {
-        const escapedTitle = title.replace(/"/g, '\\"');
-        const escapedMessage = message.replace(/"/g, '\\"');
-        const script = `display notification "${escapedMessage}" with title "${escapedTitle}"`;
-        await execAsync(`osascript -e '${script}'`);
-        if (sound) {
-          await execAsync('afplay /System/Library/Sounds/Glass.aiff');
-        }
-        break;
-      }
-      
-      case 'linux': {
-        const escapedTitle = title.replace(/"/g, '\\"');
-        const escapedMessage = message.replace(/"/g, '\\"');
-        const urgency = sound ? 'critical' : 'normal';
-        try {
-          await execAsync(`notify-send -u ${urgency} "${escapedTitle}" "${escapedMessage}"`);
-        } catch {
-          // Silently ignore
-        }
-        break;
-      }
-      
-      case 'win32': {
-        const psScript = `
-Add-Type -AssemblyName System.Windows.Forms
-$balloon = New-Object System.Windows.Forms.NotifyIcon
-$path = (Get-Process -id $pid).Path
-$balloon.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon($path)
-$balloon.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
-$balloon.BalloonTipText = "${message.replace(/"/g, '\`"')}"
-$balloon.BalloonTipTitle = "${title.replace(/"/g, '\`"')}"
-$balloon.Visible = $true
-$balloon.ShowBalloonTip(5000)
-Start-Sleep -Milliseconds 6000
-$balloon.Dispose()
-`;
-        try {
-          await execAsync(`powershell -Command "${psScript}"`);
-        } catch {
-          // Silently ignore
-        }
-        break;
-      }
-    }
+    await execAsync(command, { env });
   } catch {
-    // Silently ignore all notification errors
+    // 静默忽略命令执行错误
   }
 }
 
-// Build notification message
-function buildNotificationMessage(
-  eventType: string,
-  properties: Record<string, unknown> | undefined,
-  template?: string
-): { title: string; message: string; variant: string } {
-  let message: string;
-  let variant = 'info';
+// ============================================
+// 主插件函数
+// ============================================
 
-  switch (eventType) {
-    case 'session.idle':
-      message = 'Agent has gone idle and is waiting for input';
-      variant = 'warning';
-      break;
-    
-    case 'session.completed':
-      message = 'Task completed successfully!';
-      variant = 'success';
-      break;
-    
-    case 'session.stopped':
-      message = 'Session was stopped by user';
-      variant = 'warning';
-      break;
-    
-    case 'session.error':
-      message = `Error occurred: ${properties?.error || 'Unknown error'}`;
-      variant = 'error';
-      break;
-    
-    case 'background.completed':
-      message = `Background task completed: ${properties?.taskName || properties?.taskId || 'Task'}`;
-      variant = 'success';
-      break;
-    
-    case 'background.error':
-      message = `Background task failed: ${properties?.error || 'Unknown error'}`;
-      variant = 'error';
-      break;
-    
-    default:
-      message = `Event: ${eventType}`;
-  }
-
-  if (template) {
-    message = template
-      .replace(/\{status\}/g, eventType)
-      .replace(/\{message\}/g, message)
-      .replace(/\{timestamp\}/g, new Date().toISOString());
-  }
-
-  return { title: '🤖 Agent Update', message, variant };
-}
-
-// Main plugin function - exported for OpenCode
 export async function server(ctx: any) {
   const config = loadConfig(ctx.directory);
   
@@ -179,40 +133,45 @@ export async function server(ctx: any) {
   }
 
   return {
-    // Event hook - handles session lifecycle events
     event: async ({ event }: { event: { type: string; properties?: Record<string, unknown> } }) => {
-      const eventsToListen = config.events || DEFAULT_EVENTS;
+      const eventConfig = config.events[event.type];
       
-      if (!eventsToListen.includes(event.type)) {
+      // 如果事件未配置或未启用，直接返回
+      if (!eventConfig || eventConfig.enabled === false) {
         return;
       }
 
-      const { title, message, variant } = buildNotificationMessage(
-        event.type,
-        event.properties,
-        config.messageTemplate
-      );
+      // 准备模板变量
+      const timestamp = new Date().toISOString();
+      const message = renderTemplate(config.global.messageTemplate, {
+        event: event.type,
+        title: eventConfig.title,
+        message: eventConfig.message,
+        timestamp: timestamp,
+      });
 
-      const notifications = config.notifications || {};
+      const { title, variant } = eventConfig;
 
-      // Send TUI toast notification via client
-      if (notifications.desktop !== false) {
-        try {
-          await ctx.client.tui.showToast({
-            body: { title, message, variant, duration: 5000 },
-          });
-        } catch {
-          // Silently ignore toast errors
-        }
+      // 发送 TUI toast 通知
+      try {
+        await ctx.client.tui.showToast({
+          body: { title, message, variant, duration: 5000 },
+        });
+      } catch {
+        // 静默忽略
       }
 
-      // Send desktop notification
-      if (notifications.desktop !== false) {
-        await sendDesktopNotification(title, message, notifications.sound);
+      // 执行事件特定的命令
+      if (eventConfig.command) {
+        await executeCommand(eventConfig.command, {
+          eventType: event.type,
+          title,
+          message,
+          variant,
+        });
       }
     },
   };
 }
 
-// Also export as default for CommonJS compatibility
 export default server;

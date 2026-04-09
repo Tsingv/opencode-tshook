@@ -1,19 +1,130 @@
 {
-  "name": "tshook",
+  "_comment": "TSHook Plugin - 配置驱动的事件通知",
   "enabled": true,
-  "events": [
-    "session.idle",
-    "session.completed",
-    "session.stopped",
-    "session.error",
-    "background.completed",
-    "background.error"
-  ],
-  "notifications": {
-    "desktop": true,
-    "sound": false,
-    "webhook": "",
-    "command": ""
+
+  "events": {
+    "session.started": {
+      "enabled": false,
+      "title": "🤖 Session Started",
+      "message": "Agent session started",
+      "variant": "info",
+      "command": ""
+    },
+    "session.idle": {
+      "enabled": true,
+      "title": "🤖 Agent Idle",
+      "message": "Agent has gone idle and is waiting for input",
+      "variant": "warning",
+      "command": ""
+    },
+    "session.resumed": {
+      "enabled": false,
+      "title": "🤖 Session Resumed",
+      "message": "Agent session resumed",
+      "variant": "info",
+      "command": ""
+    },
+    "session.stopped": {
+      "enabled": true,
+      "title": "🤖 Session Stopped",
+      "message": "Session was stopped by user",
+      "variant": "warning",
+      "command": ""
+    },
+    "session.completed": {
+      "enabled": true,
+      "title": "🤖 Task Completed",
+      "message": "Task completed successfully!",
+      "variant": "success",
+      "command": ""
+    },
+    "session.error": {
+      "enabled": true,
+      "title": "🤖 Error Occurred",
+      "message": "An error occurred during execution",
+      "variant": "error",
+      "command": ""
+    },
+    "background.started": {
+      "enabled": false,
+      "title": "🤖 Background Task Started",
+      "message": "Background task started",
+      "variant": "info",
+      "command": ""
+    },
+    "background.completed": {
+      "enabled": true,
+      "title": "🤖 Background Task Done",
+      "message": "Background task completed",
+      "variant": "success",
+      "command": ""
+    },
+    "background.error": {
+      "enabled": true,
+      "title": "🤖 Background Task Failed",
+      "message": "Background task failed",
+      "variant": "error",
+      "command": ""
+    },
+    "agent.tool_called": {
+      "enabled": false,
+      "title": "🔧 Tool Called",
+      "message": "Agent is calling a tool",
+      "variant": "info",
+      "command": ""
+    },
+    "agent.llm_request": {
+      "enabled": false,
+      "title": "🧠 LLM Request",
+      "message": "Agent sent request to LLM",
+      "variant": "info",
+      "command": ""
+    },
+    "agent.llm_response": {
+      "enabled": false,
+      "title": "💬 LLM Response",
+      "message": "Agent received response from LLM",
+      "variant": "info",
+      "command": ""
+    },
+    "agent.sending_message": {
+      "enabled": false,
+      "title": "📤 Sending Message",
+      "message": "Agent is sending a message",
+      "variant": "info",
+      "command": ""
+    },
+    "message.user": {
+      "enabled": false,
+      "title": "👤 User Message",
+      "message": "User sent a message",
+      "variant": "info",
+      "command": ""
+    },
+    "message.assistant": {
+      "enabled": false,
+      "title": "🤖 Assistant Message",
+      "message": "Assistant sent a message",
+      "variant": "info",
+      "command": ""
+    },
+    "skill.called": {
+      "enabled": false,
+      "title": "🎨 Skill Called",
+      "message": "A skill was invoked",
+      "variant": "info",
+      "command": ""
+    },
+    "command.called": {
+      "enabled": false,
+      "title": "⌨️ Command Called",
+      "message": "A command was executed",
+      "variant": "info",
+      "command": ""
+    }
   },
-  "messageTemplate": "🤖 Agent Status: {status}\n\n{message}\n\n⏰ {timestamp}"
+
+  "global": {
+    "messageTemplate": "{message}\n\n⏰ {timestamp}"
+  }
 }
