@@ -1,139 +1,270 @@
 {
-  "_comment": "TSHook Plugin - 配置驱动的事件通知",
-  "enabled": true,
+    "_comment": "TSHook Plugin - 配置驱动的事件通知",
+    "_comment2": "每个事件的 actions 控制具体功能：toast(通知)/command(命令)/agent(发送给Agent)",
+    "enabled": true,
 
-  "events": {
-    "session.started": {
-      "enabled": false,
-      "title": "🤖 Session Started",
-      "message": "Agent session started",
-      "variant": "info",
-      "command": ""
+    "events": {
+        "session.started": {
+            "enabled": false,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "🤖 Session Started",
+            "message": "Agent session started",
+            "variant": "info",
+            "command": ""
+        },
+        "session.idle": {
+            "_comment": "空闲时自动验证任务状态。actions.agent=true 会发送消息给Agent",
+            "enabled": true,
+            "actions": {
+                "toast": false,
+                "command": false,
+                "agent": true
+            },
+            "title": "🤖 Agent Idle",
+            "message": "Agent has gone idle and is waiting for input",
+            "variant": "warning",
+            "command": "",
+            "agentMessage": "检测到空闲状态，请自检任务进度：\n\n**如果任务已完成**：\n回复「✅ IDLE_VERIFIED_DONE」\n\n**如果还需要继续**：\n回复「⏳ 继续执行」并继续工作，不要包含停止词",
+            "stopWord": "✅ IDLE_VERIFIED_DONE",
+            "maxTriggers": 5,
+            "verificationTimeout": 60000
+        },
+        "session.resumed": {
+            "enabled": false,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "🤖 Session Resumed",
+            "message": "Agent session resumed",
+            "variant": "info",
+            "command": ""
+        },
+        "session.stopped": {
+            "enabled": true,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "🤖 Session Stopped",
+            "message": "Session was stopped by user",
+            "variant": "warning",
+            "command": ""
+        },
+        "session.completed": {
+            "_comment": "任务完成后自动验证。actions.agent=true 会发送验证消息给Agent",
+            "enabled": true,
+            "actions": {
+                "toast": false,
+                "command": false,
+                "agent": true
+            },
+            "title": "🤖 Task Completed",
+            "message": "Task completed successfully!",
+            "variant": "success",
+            "command": "",
+            "agentMessage": "任务已标记为完成，请先验证以下检查项：\n\n**验证清单**：\n- [ ] 所有需求已实现\n- [ ] 代码通过测试\n- [ ] 无 TODO/FIXME 遗留\n- [ ] 符合项目规范\n\n**如果全部通过**：回复「✅ TASK_VERIFIED_PASS」\n**如果有问题**：回复「❌ 需要完善」并继续修复，不要包含停止词",
+            "stopWord": "✅ TASK_VERIFIED_PASS",
+            "maxTriggers": 3,
+            "verificationTimeout": 120000
+        },
+        "session.error": {
+            "enabled": true,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "🤖 Error Occurred",
+            "message": "An error occurred during execution",
+            "variant": "error",
+            "command": ""
+        },
+        "background.started": {
+            "enabled": false,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "🤖 Background Task Started",
+            "message": "Background task started",
+            "variant": "info",
+            "command": ""
+        },
+        "background.completed": {
+            "enabled": true,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "🤖 Background Task Done",
+            "message": "Background task completed",
+            "variant": "success",
+            "command": ""
+        },
+        "background.error": {
+            "enabled": true,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "🤖 Background Task Failed",
+            "message": "Background task failed",
+            "variant": "error",
+            "command": ""
+        },
+        "agent.tool_called": {
+            "enabled": false,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "🔧 Tool Called",
+            "message": "Agent is calling a tool",
+            "variant": "info",
+            "command": ""
+        },
+        "agent.llm_request": {
+            "enabled": false,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "🧠 LLM Request",
+            "message": "Agent sent request to LLM",
+            "variant": "info",
+            "command": ""
+        },
+        "agent.llm_response": {
+            "enabled": false,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "💬 LLM Response",
+            "message": "Agent received response from LLM",
+            "variant": "info",
+            "command": ""
+        },
+        "agent.sending_message": {
+            "enabled": false,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "📤 Sending Message",
+            "message": "Agent is sending a message",
+            "variant": "info",
+            "command": ""
+        },
+        "message.user": {
+            "enabled": false,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "👤 User Message",
+            "message": "User sent a message",
+            "variant": "info",
+            "command": ""
+        },
+        "message.assistant": {
+            "enabled": false,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "🤖 Assistant Message",
+            "message": "Assistant sent a message",
+            "variant": "info",
+            "command": ""
+        },
+        "message.updated": {
+            "_comment": "消息更新事件（流式输出时多次触发）",
+            "enabled": false,
+            "actions": {
+                "toast": false,
+                "command": false,
+                "agent": false
+            },
+            "title": "📝 Message Updated",
+            "message": "Message content updated",
+            "variant": "info"
+        },
+        "message.completed": {
+            "_comment": "消息完成事件（流式输出结束）",
+            "enabled": false,
+            "actions": {
+                "toast": false,
+                "command": false,
+                "agent": false
+            },
+            "title": "✅ Message Completed",
+            "message": "Message generation completed",
+            "variant": "success"
+        },
+        "message.part.updated": {
+            "_comment": "消息片段更新事件（流式输出片段，包含 text/reasoning 等类型）",
+            "enabled": false,
+            "actions": {
+                "toast": false,
+                "command": false,
+                "agent": false
+            },
+            "title": "📝 Message Part Updated",
+            "message": "Message part content updated",
+            "variant": "info"
+        },
+        "skill.called": {
+            "enabled": false,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "🎨 Skill Called",
+            "message": "A skill was invoked",
+            "variant": "info",
+            "command": ""
+        },
+        "command.called": {
+            "enabled": false,
+            "actions": {
+                "toast": true,
+                "command": false,
+                "agent": false
+            },
+            "title": "⌨️ Command Called",
+            "message": "A command was executed",
+            "variant": "info",
+            "command": ""
+        }
     },
-    "session.idle": {
-      "_comment": "分阶段被动检查：空闲时让Agent自检任务状态，检测到stopWord后停止循环",
-      "enabled": true,
-      "title": "🤖 Agent Idle",
-      "message": "Agent has gone idle and is waiting for input",
-      "variant": "warning",
-      "command": "",
-      "sendToAgent": false,
-      "noReply": false,
-      "agentMessage": "请检查当前任务状态：\n1. 如果任务已完成，回复「✅ 任务已完成」\n2. 如果未完成，回复「⏳ 继续执行」并继续工作",
-      "stopWord": "✅ 任务已完成",
-      "maxTriggers": 10
-    },
-    "session.resumed": {
-      "enabled": false,
-      "title": "🤖 Session Resumed",
-      "message": "Agent session resumed",
-      "variant": "info",
-      "command": ""
-    },
-    "session.stopped": {
-      "enabled": true,
-      "title": "🤖 Session Stopped",
-      "message": "Session was stopped by user",
-      "variant": "warning",
-      "command": ""
-    },
-    "session.completed": {
-      "enabled": true,
-      "title": "🤖 Task Completed",
-      "message": "Task completed successfully!",
-      "variant": "success",
-      "command": "",
-      "sendToAgent": false,
-      "agentMessage": "任务已完成，请检查结果",
-      "agentName": null
-    },
-    "session.error": {
-      "enabled": true,
-      "title": "🤖 Error Occurred",
-      "message": "An error occurred during execution",
-      "variant": "error",
-      "command": ""
-    },
-    "background.started": {
-      "enabled": false,
-      "title": "🤖 Background Task Started",
-      "message": "Background task started",
-      "variant": "info",
-      "command": ""
-    },
-    "background.completed": {
-      "enabled": true,
-      "title": "🤖 Background Task Done",
-      "message": "Background task completed",
-      "variant": "success",
-      "command": ""
-    },
-    "background.error": {
-      "enabled": true,
-      "title": "🤖 Background Task Failed",
-      "message": "Background task failed",
-      "variant": "error",
-      "command": ""
-    },
-    "agent.tool_called": {
-      "enabled": false,
-      "title": "🔧 Tool Called",
-      "message": "Agent is calling a tool",
-      "variant": "info",
-      "command": ""
-    },
-    "agent.llm_request": {
-      "enabled": false,
-      "title": "🧠 LLM Request",
-      "message": "Agent sent request to LLM",
-      "variant": "info",
-      "command": ""
-    },
-    "agent.llm_response": {
-      "enabled": false,
-      "title": "💬 LLM Response",
-      "message": "Agent received response from LLM",
-      "variant": "info",
-      "command": ""
-    },
-    "agent.sending_message": {
-      "enabled": false,
-      "title": "📤 Sending Message",
-      "message": "Agent is sending a message",
-      "variant": "info",
-      "command": ""
-    },
-    "message.user": {
-      "enabled": false,
-      "title": "👤 User Message",
-      "message": "User sent a message",
-      "variant": "info",
-      "command": ""
-    },
-    "message.assistant": {
-      "enabled": false,
-      "title": "🤖 Assistant Message",
-      "message": "Assistant sent a message",
-      "variant": "info",
-      "command": ""
-    },
-    "skill.called": {
-      "enabled": false,
-      "title": "🎨 Skill Called",
-      "message": "A skill was invoked",
-      "variant": "info",
-      "command": ""
-    },
-    "command.called": {
-      "enabled": false,
-      "title": "⌨️ Command Called",
-      "message": "A command was executed",
-      "variant": "info",
-      "command": ""
+
+    "global": {
+        "messageTemplate": "{message}\n\n⏰ {timestamp}",
+        "showVerificationToast": true,
+        "_debug_comment": "调试开关：enabled 控制日志记录和 toast 显示，showXxx 控制具体调试内容",
+        "debug": {
+            "enabled": true,
+            "showStopWordMatch": true,
+            "showMessageCapture": true,
+            "showLoopPrevention": true
+        }
     }
-  },
-
-  "global": {
-    "messageTemplate": "{message}\n\n⏰ {timestamp}"
-  }
 }

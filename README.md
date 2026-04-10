@@ -21,6 +21,16 @@ cd ~/opencode-tshook
 ./install.sh
 ```
 
+**强制覆盖配置（带备份）:**
+
+```bash
+./install.sh -f
+# 或
+./install.sh --force
+```
+
+这会用默认配置覆盖现有配置，并自动备份旧配置到 `~/.config/opencode/tshook.json.backup.{timestamp}`
+
 ### 2. 手动安装
 
 ```bash
@@ -99,22 +109,51 @@ cp .opencode/tshook.json ~/.config/opencode/
 | 配置项 | 类型 | 默认值 | 说明 |
 |--------|------|--------|------|
 | `enabled` | boolean | `true` | 是否启用该事件 |
+| `actions` | object | - | 功能开关: `{toast, command, agent}` |
 | `title` | string | - | 通知标题 |
 | `message` | string | - | 通知消息内容 |
 | `variant` | string | `"info"` | 通知类型: `info`, `warning`, `success`, `error` |
 | `command` | string | `""` | 事件触发时执行的 shell 命令（可选） |
-| `sendToAgent` | boolean | `false` | 是否发送消息给 Agent |
 | `agentMessage` | string | - | 发送给 Agent 的消息内容（可选，默认使用 message） |
 | `agentName` | string | `null` | 指定接收消息的 Agent 名称（可选） |
 | `noReply` | boolean | `false` | 是否不期望 Agent 回复。`false`=需要回复，`true`=仅通知 |
 | `stopWord` | string | - | 停止词，当 Agent 回复包含该词时，停止后续自动触发 |
 | `maxTriggers` | number | `10` | 同一 session 的最大触发次数，防止无限循环 |
 
+**actions 配置:**
+
+```json
+{
+  "actions": {
+    "toast": true,    // 是否显示 TUI toast 通知
+    "command": true,  // 是否执行 command 字段的命令
+    "agent": true     // 是否发送 agentMessage 给 Agent
+  }
+}
+```
+
 #### 全局配置 (global)
 
 | 配置项 | 类型 | 默认值 | 说明 |
 |--------|------|--------|------|
 | `messageTemplate` | string | - | 消息模板 |
+| `showVerificationToast` | boolean | `true` | 是否显示验证相关的 toast |
+| `debug` | object | - | 调试配置 |
+
+**debug 配置:**
+
+```json
+{
+  "debug": {
+    "enabled": true,              // 总开关：同时控制日志文件和调试 toast
+    "showStopWordMatch": true,    // 显示 stopWord 匹配信息
+    "showMessageCapture": true,   // 显示消息捕获信息
+    "showLoopPrevention": true    // 显示循环预防信息
+  }
+}
+```
+
+日志文件位置: `.opencode/tshook.log`
 
 ### 消息模板变量
 
@@ -223,6 +262,11 @@ cp .opencode/tshook.json ~/.config/opencode/
 | **消息事件** |||
 | `message.user` | 用户发送消息 | ❌ |
 | `message.assistant` | 助手发送消息 | ❌ |
+| `message.updated` | 消息更新（流式输出） | ❌ |
+| `message.completed` | 消息完成 | ❌ |
+| `message.part.updated` | 消息片段更新（核心事件） | ❌ |
+
+**注意**: `message.part.updated` 是核心事件，用于捕获 Assistant 的完整回复。通过 `part.time.end` 判断消息完成，通过 `part.type` 区分 text/reasoning。
 | **Skill/Command 事件** |||
 | `skill.called` | Skill 被调用 | ❌ |
 | `command.called` | 命令被调用 | ❌ |

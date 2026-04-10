@@ -47,8 +47,63 @@ dist/index.js     # 编译输出 (OpenCode 加载)
 | `agent.sending_message` | Agent 发送消息 | ❌ |
 | `message.user` | 用户发送消息 | ❌ |
 | `message.assistant` | 助手发送消息 | ❌ |
+| `message.updated` | 消息更新（流式输出） | ❌ |
+| `message.completed` | 消息完成 | ❌ |
+| `message.part.updated` | 消息片段更新（核心事件） | ❌ |
 | `skill.called` | Skill 被调用 | ❌ |
 | `command.called` | 命令被调用 | ❌ |
+
+## 核心机制: message.part.updated
+
+**为什么使用 `message.part.updated`?**
+
+OpenCode 的流式输出通过 `message.part.updated` 事件传递，每个片段包含：
+
+```typescript
+{
+  part: {
+    id: "prt_xxx",
+    messageID: "msg_xxx",
+    type: "text" | "reasoning" | "step-start",
+    text: "...",
+    time: {
+      start: 1234567890,
+      end: 1234567999  // 只有完成时才有
+    }
+  }
+}
+```
+
+**判断逻辑:**
+
+1. **Assistant vs User**: 检查 `part.time.end` 是否存在
+   - `part.time.end` 存在 → Assistant 消息完成
+   - 只有 `part.time` 或没有 → User 消息或未完成
+
+2. **内容类型过滤**: 检查 `part.type`
+   - `type === "text"` → 保留实际回复内容
+   - `type === "reasoning"` → 跳过思考过程
+   - `type === "step-start"` → 跳过步骤标记
+
+3. **Think 标签过滤**: 自动移除 `<think>...</think>` 内容
+
+**示例:**
+
+```typescript
+// Assistant 完成消息
+{
+  type: "text",
+  text: "任务已完成 ✅ IDLE_VERIFIED_DONE",
+  time: { start: 123, end: 456 }  // 有 end，是 Assistant
+}
+
+// User 消息
+{
+  type: "text", 
+  text: "hi",
+  time: { created: 789 }  // 没有 end，是 User
+}
+```
 
 ## 配置加载顺序
 
