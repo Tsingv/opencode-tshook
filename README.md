@@ -137,7 +137,6 @@ cp .opencode/tshook.json ~/.config/opencode/
 | 配置项 | 类型 | 默认值 | 说明 |
 |--------|------|--------|------|
 | `messageTemplate` | string | - | 消息模板 |
-| `showVerificationToast` | boolean | `true` | 是否显示验证相关的 toast |
 | `debug` | object | - | 调试配置 |
 
 **debug 配置:**
@@ -210,13 +209,14 @@ cp .opencode/tshook.json ~/.config/opencode/
 3. Agent 读取消息，自检任务状态：
    - **已完成** → 回复包含 `stopWord`（如"✅ 任务已完成"）
    - **未完成** → 继续执行，完成后再次触发 `session.idle`
-4. Hook **监听** `message.assistant` 事件，检测 Agent 回复是否包含 `stopWord`
-5. 一旦检测到 `stopWord`，标记该 session 为"已完成"，后续 `session.idle` 不再触发
+4. Hook **监听** `message.part.updated` 事件，只在 Assistant 文本片段完成时缓存最终消息
+5. 如果最终消息包含 `stopWord`，后续 `session.idle` 会直接跳过，不再重复触发
+6. 如果同一条最终消息已经触发过一次检查，后续重复的 `session.idle` 也会被忽略
 
 **防循环机制：**
 - **`stopWord`**：当 Agent 回复包含该词时，停止对该 session 的后续自动触发
 - **`maxTriggers`**：同一 session 的最大触发次数（默认 10 次），达到上限后停止
-- **状态追踪**：跨事件维护每个 session 的完成状态和触发计数
+- **消息去重**：同一条 Assistant 最终消息只会触发一次检查，避免 idle 连续触发造成重复检查
 
 **配置说明：**
 - `sendToAgent`: 启用后，事件触发时向 Agent 发送消息

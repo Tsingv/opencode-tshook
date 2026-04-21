@@ -30,8 +30,7 @@
             "command": "",
             "agentMessage": "检测到空闲状态，请自检任务进度：\n\n**如果任务已完成**：\n回复「✅ IDLE_VERIFIED_DONE」\n\n**如果还需要继续**：\n回复「⏳ 继续执行」并继续工作，不要包含停止词",
             "stopWord": "✅ IDLE_VERIFIED_DONE",
-            "maxTriggers": 5,
-            "verificationTimeout": 60000
+            "maxTriggers": 5
         },
         "session.resumed": {
             "enabled": false,
@@ -71,8 +70,7 @@
             "command": "",
             "agentMessage": "任务已标记为完成，请先验证以下检查项：\n\n**验证清单**：\n- [ ] 所有需求已实现\n- [ ] 代码通过测试\n- [ ] 无 TODO/FIXME 遗留\n- [ ] 符合项目规范\n\n**如果全部通过**：回复「✅ TASK_VERIFIED_PASS」\n**如果有问题**：回复「❌ 需要完善」并继续修复，不要包含停止词",
             "stopWord": "✅ TASK_VERIFIED_PASS",
-            "maxTriggers": 3,
-            "verificationTimeout": 120000
+            "maxTriggers": 3
         },
         "session.error": {
             "enabled": true,
@@ -261,7 +259,7 @@
         "showVerificationToast": true,
         "_debug_comment": "调试开关：enabled 控制日志记录和 toast 显示，showXxx 控制具体调试内容",
         "debug": {
-            "enabled": true,
+            "enabled": false,
             "showStopWordMatch": true,
             "showMessageCapture": true,
             "showLoopPrevention": true

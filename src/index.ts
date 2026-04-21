@@ -77,7 +77,6 @@ interface EventConfig {
   noReply?: boolean;
   stopWord?: string;
   maxTriggers?: number;
-  verificationTimeout?: number;
   showVerificationToast?: boolean;
 }
 
@@ -202,17 +201,17 @@ export async function server(ctx: any) {
   }
 
   // 缓存最近的 Agent 消息（按 session，包含时间戳和事件类型）
-  const recentAssistantMessages = new Map<string, { content: string; timestamp: number; eventType: string }>();
+  const recentAssistantMessages = new Map<string, { content: string; timestamp: number; eventType: string; messageId?: string }>();
   // 触发计数器（按 session）
   const triggerCounts = new Map<string, number>();
-  // 验证状态标记：防止重复触发验证流程（按 session）
-  const verificationInProgress = new Map<string, boolean>();
+  // 最近一次基于哪条 assistant 消息触发过检查（按 session）
+  const lastTriggeredMessageIds = new Map<string, string>();
 
   // 清理 session 的所有状态
   const clearSessionState = (sessionId: string) => {
     recentAssistantMessages.delete(sessionId);
     triggerCounts.delete(sessionId);
-    verificationInProgress.delete(sessionId);
+    lastTriggeredMessageIds.delete(sessionId);
   };
 
   // 获取所有已启用事件的 stopWord
@@ -234,7 +233,7 @@ export async function server(ctx: any) {
   };
 
   // 获取 session 的最近消息（带时效性检查，默认60秒内有效）
-  const getRecentMessage = (sessionId: string, maxAgeMs: number = 60000): { content: string; eventType: string } | null => {
+  const getRecentMessage = (sessionId: string, maxAgeMs: number = 60000): { content: string; eventType: string; messageId?: string } | null => {
     const record = recentAssistantMessages.get(sessionId);
     if (!record) return null;
     
@@ -245,31 +244,7 @@ export async function server(ctx: any) {
       return null;
     }
     
-    return { content: record.content, eventType: record.eventType };
-  };
-
-  // 发送状态提示 toast（根据配置决定是否显示）
-  const showStatusToast = async (
-    title: string, 
-    message: string, 
-    variant: 'info' | 'warning' | 'success' | 'error' = 'info',
-    eventConfig?: EventConfig
-  ) => {
-    // 检查事件级别配置（优先级高于全局）
-    if (eventConfig?.showVerificationToast === false) {
-      return;
-    }
-    // 检查全局配置
-    if (config.global?.showVerificationToast === false) {
-      return;
-    }
-    try {
-      await ctx.client.tui.showToast({
-        body: { title, message, variant, duration: 3000 },
-      });
-    } catch {
-      // 静默忽略
-    }
+    return { content: record.content, eventType: record.eventType, messageId: record.messageId };
   };
 
   // 发送调试信息 toast（根据 debug 配置决定）
@@ -353,7 +328,7 @@ export async function server(ctx: any) {
       // 处理 Session 生命周期事件：清理状态
       // ============================================
       if (event.type === 'session.resumed' && sessionId) {
-        verificationInProgress.delete(sessionId);
+        lastTriggeredMessageIds.delete(sessionId);
         return;
       }
 
@@ -416,13 +391,13 @@ export async function server(ctx: any) {
         recentAssistantMessages.set(sessionId, {
           content: filteredContent,
           timestamp: Date.now(),
-          eventType: event.type
+          eventType: event.type,
+          messageId: part.messageID
         });
         
         // 检查 stopWord
         const hasStopWord = messageContainsStopWord(filteredContent);
         if (hasStopWord) {
-          verificationInProgress.delete(sessionId);
           const matchedStopWord = getAllStopWords().find(word => filteredContent.includes(word));
           log(`[TSHook] ✓ 匹配到 stopWord: ${matchedStopWord}`);
           
@@ -490,24 +465,27 @@ export async function server(ctx: any) {
       if (actions.agent !== false && sessionId) {
         try {
           if (ctx.client?.session?.promptAsync) {
-            // 检查 1：上下文标记 - 是否已在验证流程中
-            if (verificationInProgress.get(sessionId)) {
-              // 根据 debug 配置显示循环预防信息
-              if (config.global?.debug?.showLoopPrevention) {
-                await showDebugToast(
-                  '🐛 [Debug] 循环预防',
-                  `验证进行中，跳过重复触发`,
-                  'warning'
-                );
-              }
-              return;
-            }
-
-            // 检查 2：发送前立即检查最近的 Agent 消息是否包含 stopWord
+            // 检查 1：发送前立即检查最近的 Agent 消息是否包含 stopWord
             if (eventConfig.stopWord) {
               const recentRecord = getRecentMessage(sessionId);
               if (recentRecord && messageContainsStopWord(recentRecord.content)) {
                 // stopWord 检测提示已在消息捕获时显示，这里直接返回
+                return;
+              }
+            }
+
+            // 检查 2：同一条 assistant 最终消息只触发一次，避免重复进入检查流程
+            const recentRecord = getRecentMessage(sessionId);
+            if (recentRecord?.messageId) {
+              const lastTriggeredMessageId = lastTriggeredMessageIds.get(sessionId);
+              if (lastTriggeredMessageId === recentRecord.messageId) {
+                if (config.global?.debug?.showLoopPrevention) {
+                  await showDebugToast(
+                    '🐛 [Debug] 循环预防',
+                    `同一条消息已触发过检查，跳过重复触发`,
+                    'warning'
+                  );
+                }
                 return;
               }
             }
@@ -529,9 +507,9 @@ export async function server(ctx: any) {
 
             // 增加触发计数
             triggerCounts.set(sessionId, currentCount + 1);
-
-            // 设置验证标记（防止重复触发）
-            verificationInProgress.set(sessionId, true);
+            if (recentRecord?.messageId) {
+              lastTriggeredMessageIds.set(sessionId, recentRecord.messageId);
+            }
 
             const agentMessage = eventConfig.agentMessage || message;
             const noReply = eventConfig.noReply ?? false;
@@ -545,20 +523,9 @@ export async function server(ctx: any) {
               },
               query: { directory: ctx.directory },
             });
-
-            // 设置超时自动清除验证标记（防止死锁，默认60秒）
-            const timeoutMs = eventConfig.verificationTimeout || 60000;
-            setTimeout(() => {
-              if (verificationInProgress.get(sessionId)) {
-                verificationInProgress.delete(sessionId);
-              }
-            }, timeoutMs);
           }
         } catch {
-          // 发送失败时也要清除验证标记
-          if (sessionId) {
-            verificationInProgress.delete(sessionId);
-          }
+          // 静默忽略发送失败
         }
       }
     },
