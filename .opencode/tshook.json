@@ -28,9 +28,9 @@
             "message": "Agent has gone idle and is waiting for input",
             "variant": "warning",
             "command": "",
-            "agentMessage": "检测到空闲状态，请自检任务进度：\n\n**如果任务已完成**：\n回复「✅ IDLE_VERIFIED_DONE」\n\n**如果还需要继续**：\n回复「⏳ 继续执行」并继续工作，不要包含停止词",
+            "agentMessage": "检测到空闲状态，请自检任务进度：\n\n**如果任务已完成，也没用建议的操作**：\n回复「✅ IDLE_VERIFIED_DONE」\n\n**如果没有完成或有建议的操作，按照最优的建议继续推进**：\n回复「⏳ 继续执行」并继续工作，不要包含停止词",
             "stopWord": "✅ IDLE_VERIFIED_DONE",
-            "maxTriggers": 5
+            "maxTriggers": 65535
         },
         "session.resumed": {
             "enabled": false,

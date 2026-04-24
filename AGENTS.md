@@ -112,6 +112,8 @@ OpenCode 的流式输出通过 `message.part.updated` 事件传递，每个片�
 3. `~/.config/opencode/tshook.json`
 4. `~/.opencode/tshook.json`
 
+注意当前文件夹中存放的默认配置，用户安装时可以用该配置覆盖现有的配置
+
 ## 开发
 
 ```bash

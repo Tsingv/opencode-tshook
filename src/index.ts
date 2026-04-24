@@ -206,12 +206,15 @@ export async function server(ctx: any) {
   const triggerCounts = new Map<string, number>();
   // 最近一次基于哪条 assistant 消息触发过检查（按 session）
   const lastTriggeredMessageIds = new Map<string, string>();
+  // 标记因错误/停止而进入 idle 的 session（按 session）
+  const errorStoppedSessions = new Set<string>();
 
   // 清理 session 的所有状态
   const clearSessionState = (sessionId: string) => {
     recentAssistantMessages.delete(sessionId);
     triggerCounts.delete(sessionId);
     lastTriggeredMessageIds.delete(sessionId);
+    errorStoppedSessions.delete(sessionId);
   };
 
   // 获取所有已启用事件的 stopWord
@@ -326,9 +329,9 @@ export async function server(ctx: any) {
 
       // ============================================
       // 处理 Session 生命周期事件：清理状态
-      // ============================================
       if (event.type === 'session.resumed' && sessionId) {
         lastTriggeredMessageIds.delete(sessionId);
+        errorStoppedSessions.delete(sessionId);
         return;
       }
 
@@ -337,11 +340,30 @@ export async function server(ctx: any) {
         return;
       }
 
+      // 标记因错误/停止而进入 idle 的 session
+      // 用户按 ESC 停止后会触发 session.error，随后会进入 session.idle
+      // 此时应跳过 idle 的自动操作，避免在手动停止后继续执行
+      if (event.type === 'session.error' && sessionId) {
+        errorStoppedSessions.add(sessionId);
+      }
+
+      // session 进入 retry 状态时同样跳过后续 idle 的自动操作
+      if (event.type === 'session.status' && sessionId) {
+        const statusType = (event.properties as any)?.status?.type;
+        if (statusType === 'retry') {
+          errorStoppedSessions.add(sessionId);
+        }
+      }
+
       // ============================================
       // 诊断模式：显示所有事件类型（临时调试用）
       // ============================================
       // 只监听 message.part.updated，通过 part.time.end 判断 assistant 完成
       if (event.type === 'message.part.updated' && sessionId) {
+        // 任何消息活动（user 或 assistant）都表明 session 已恢复活跃
+        // 清除 error/stop 标记，允许后续 idle 正常触发
+        errorStoppedSessions.delete(sessionId);
+
         const part = (event.properties as any)?.part;
         
         if (!part || typeof part !== 'object') {
@@ -417,6 +439,14 @@ export async function server(ctx: any) {
 
       // 如果事件未配置或未启用，直接返回
       if (!eventConfig || eventConfig.enabled === false) {
+        return;
+      }
+
+      // 如果 session 因错误/停止（如用户按 ESC）而进入 idle，跳过执行操作
+      // 这是为了防止手动停止后继续触发自动验证/操作
+      // 注意：flag 不由 idle 清除，而是由 message.part.updated（新消息活动）清除
+      if (event.type === 'session.idle' && sessionId && errorStoppedSessions.has(sessionId)) {
+        log(`[TSHook] 跳过 session.idle：session ${sessionId} 由 session.error/stop 触发`);
         return;
       }
 
